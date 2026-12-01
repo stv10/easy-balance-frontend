@@ -80,22 +80,7 @@ export const ConfigTab: React.FC = () => {
   const percentageSum = vidaPercentage + ocioPercentage + inversionPercentage;
   const isPercentageInvalid = percentageSum !== 100;
 
-  // Load config & fixed expenses on mount
-  const loadConfigData = async () => {
-    try {
-      const c = await getConfig();
-      if (c) {
-        setConfigId(c.id);
-        setTotalAmount(c.totalAmount || 0);
-        setVidaPercentage(c.vidaPercentage || 0);
-        setOcioPercentage(c.ocioPercentage || 0);
-        setInversionPercentage(c.inversionPercentage || 0);
-      }
-    } catch (err) {
-      console.error('Error loading config:', err);
-    }
-  };
-
+  // Reload fixed expenses after a template is edited or deleted
   const loadFixedExpensesData = async () => {
     try {
       const fe = await fetchFixedExpenses();
@@ -105,10 +90,32 @@ export const ConfigTab: React.FC = () => {
     }
   };
 
+  // Load config & fixed expenses on mount
   useEffect(() => {
-    loadConfigData();
-    loadFixedExpensesData();
-  }, []);
+    let ignore = false;
+    getConfig()
+      .then((c) => {
+        if (ignore || !c) return;
+        setConfigId(c.id);
+        setTotalAmount(c.totalAmount || 0);
+        setVidaPercentage(c.vidaPercentage || 0);
+        setOcioPercentage(c.ocioPercentage || 0);
+        setInversionPercentage(c.inversionPercentage || 0);
+      })
+      .catch((err) => {
+        if (!ignore) console.error('Error loading config:', err);
+      });
+    fetchFixedExpenses()
+      .then((fe) => {
+        if (!ignore) setFixedExpenses(fe);
+      })
+      .catch((err) => {
+        if (!ignore) console.error('Error loading fixed expenses:', err);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [getConfig, fetchFixedExpenses]);
 
   // Save budget configuration
   const handleSaveConfig = async () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApi } from '@/context/useApi';
 import type { MonthlyExpensesAnalytics, MonthlyTagSummary } from '@/types/api';
 import { MonthSelector } from './MonthSelector';
@@ -17,31 +17,39 @@ export const GastosTab: React.FC = () => {
 
   // Independent month state for Gastos tab
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
-  const [analytics, setAnalytics] = useState<MonthlyExpensesAnalytics | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
   // Selected tag for slide-over detail sheet
   const [selectedTag, setSelectedTag] = useState<MonthlyTagSummary | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
 
   const yearMonthStr = toYearMonthString(currentDate);
 
-  const loadAnalytics = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await getMonthlyExpensesAnalytics(yearMonthStr);
-      setAnalytics(data);
-    } catch (err) {
-      console.error('Error loading expenses analytics:', err);
-      toast.error('Error al cargar analítica de gastos');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [getMonthlyExpensesAnalytics, yearMonthStr]);
+  // Each result remembers the request it answers; loading is derived from a key mismatch
+  // instead of being set synchronously inside the effect.
+  const requestKey = `${yearMonthStr}#${expenseVersion}`;
+  const [result, setResult] = useState<{ key: string; data: MonthlyExpensesAnalytics | null }>({
+    key: '',
+    data: null,
+  });
+  const analytics = result.data;
+  const isLoading = result.key !== requestKey;
 
   useEffect(() => {
-    loadAnalytics();
-  }, [loadAnalytics, expenseVersion]);
+    let ignore = false;
+    getMonthlyExpensesAnalytics(yearMonthStr)
+      .then((data) => {
+        if (!ignore) setResult({ key: requestKey, data });
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.error('Error loading expenses analytics:', err);
+        toast.error('Error al cargar analítica de gastos');
+        // Don't keep the previous month's data on screen under the new month's label
+        setResult({ key: requestKey, data: null });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [getMonthlyExpensesAnalytics, yearMonthStr, requestKey]);
 
   const handleSelectTag = (summary: MonthlyTagSummary) => {
     setSelectedTag(summary);
@@ -172,7 +180,6 @@ export const GastosTab: React.FC = () => {
         onOpenChange={setIsDetailOpen}
         tagSummary={selectedTag}
         yearMonth={yearMonthStr}
-        onExpensesUpdated={loadAnalytics}
       />
     </div>
   );

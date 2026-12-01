@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApi } from '@/context/useApi';
 import type { Expense, UpdateExpenseDTO } from '@/types/api';
 import { Button } from '@/components/ui/button';
@@ -39,15 +39,6 @@ export const UpdateExpenseForm: React.FC<UpdateExpenseFormProps> = ({
     expense.createdAt ? new Date(expense.createdAt) : new Date()
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    setDescription(expense.description || '');
-    setAmount(expense.amount ? expense.amount.toString() : '');
-    setCategory(expense.category || 'VIDA');
-    setAccountId(expense.accountId || 'NONE');
-    setTagId(expense.tag?.id || expense.tagId);
-    setDate(expense.createdAt ? new Date(expense.createdAt) : new Date());
-  }, [expense]);
 
   const isValid =
     description.trim().length > 0 &&

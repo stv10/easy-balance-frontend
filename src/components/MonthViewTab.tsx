@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApi } from '@/context/useApi';
 import type { Expense, MonthlyFixedExpense, SSPFilter, CreateExpenseDTO } from '../types/api';
 import { MonthSelector } from './MonthSelector';
-import { formatMonthDisplay } from '@/lib/date';
+import { formatMonthDisplay, getMonthDateRange, toYearMonthString } from '@/lib/date';
 import { TagIcon } from '@/components/ui/TagIcon';
 import { cn } from '@/lib/utils';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -63,6 +63,7 @@ export const MonthViewTab: React.FC = () => {
     accounts,
     isLoading,
     loadAll,
+    loadSummary,
     getExpensesSSP,
     addExpense,
     deleteExpense,
@@ -101,71 +102,48 @@ export const MonthViewTab: React.FC = () => {
   // Filters state
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [filterAccount, setFilterAccount] = useState<string>('ALL');
-  const [filterDateFrom, setFilterDateFrom] = useState('');
-  const [filterDateTo, setFilterDateTo] = useState('');
+  const [filterDateFrom, setFilterDateFrom] = useState(() => getMonthDateRange(currentDate).from);
+  const [filterDateTo, setFilterDateTo] = useState(() => getMonthDateRange(currentDate).to);
 
   // Expense dialog states
   const [isCreateExpensesOpen, setIsCreateExpensesOpen] = useState(false);
   const [isEditExpenseOpen, setIsEditExpenseOpen] = useState(false);
   const [selectedExpenseForEdit, setSelectedExpenseForEdit] = useState<Expense | null>(null);
 
-  // Fixed expenses payment inputs mapping: feId -> { amount, accountId }
+  // User edits to fixed expense payment inputs: feId -> { amount?, accountId? }.
+  // Defaults are derived during render (see getPaymentInput).
   const [paymentInputs, setPaymentInputs] = useState<{
-    [key: string]: { amount: string; accountId: string };
+    [key: string]: Partial<{ amount: string; accountId: string }>;
   }>({});
 
   const categories = ['VIDA', 'OCIO', 'INVERSION'];
 
-  // Format helpers
-  const toYearMonthStr = (date: Date) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}`;
+  // Changing the month resets the date range filters and pagination in the same event,
+  // so the expenses list never fetches with a stale or empty range.
+  const handleMonthChange = (date: Date) => {
+    const { from, to } = getMonthDateRange(date);
+    setCurrentDate(date);
+    setFilterDateFrom(from);
+    setFilterDateTo(to);
+    setPageIndex(0);
   };
 
-  // Sync date range filters when currentDate changes
+  // Load the summary when the selected month changes (accounts and tags are loaded by ApiProvider)
+  const yearMonth = toYearMonthString(currentDate);
   useEffect(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const startStr = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const endStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    loadSummary(yearMonth);
+  }, [loadSummary, yearMonth]);
 
-    setFilterDateFrom(startStr);
-    setFilterDateTo(endStr);
-    setPageIndex(0);
-  }, [currentDate]);
+  const defaultAccountId = accounts[0]?.id || 'NONE';
+  const getPaymentInput = (fe: MonthlyFixedExpense) => ({
+    amount: fe.amount.toString(),
+    accountId: defaultAccountId,
+    ...paymentInputs[fe.id],
+  });
 
-  // Load all when selected month changes
+  // Load expenses on filter/pagination changes. Expense mutations bump `expenseVersion`,
+  // which refetches the list, so handlers don't need to reload it themselves.
   useEffect(() => {
-    loadAll(toYearMonthStr(currentDate));
-  }, [currentDate]);
-
-  // Synchronize payment inputs when summary or accounts update
-  useEffect(() => {
-    if (!summary || !summary.fixedExpenses) return;
-    const defaultAccountId = accounts.length > 0 ? (accounts[0].id || 'NONE') : 'NONE';
-
-    setPaymentInputs(prev => {
-      const updated = { ...prev };
-      let changed = false;
-
-      summary.fixedExpenses.forEach(fe => {
-        if (!fe.paid && !updated[fe.id]) {
-          updated[fe.id] = {
-            amount: fe.amount.toString(),
-            accountId: defaultAccountId
-          };
-          changed = true;
-        }
-      });
-
-      return changed ? updated : prev;
-    });
-  }, [summary, accounts]);
-
-  // Load expenses on filter/pagination changes
-  const loadExpensesList = async () => {
     const filters: SSPFilter[] = [];
     if (filterCategory !== 'ALL') {
       filters.push({ key: 'category', value: filterCategory });
@@ -180,24 +158,21 @@ export const MonthViewTab: React.FC = () => {
       filters.push({ key: 'fechasHasta', value: filterDateTo });
     }
 
-    const request = {
-      pageIndex,
-      pageSize,
-      filters
+    // Drop responses for requests that a newer filter/page change has superseded
+    let ignore = false;
+    getExpensesSSP({ pageIndex, pageSize, filters })
+      .then((response) => {
+        if (ignore) return;
+        setExpenses(response.data);
+        setTotalItems(response.totalItems);
+      })
+      .catch((err) => {
+        if (!ignore) console.error('Error fetching expenses:', err);
+      });
+    return () => {
+      ignore = true;
     };
-
-    try {
-      const response = await getExpensesSSP(request);
-      setExpenses(response.data);
-      setTotalItems(response.totalItems);
-    } catch (err) {
-      console.error('Error fetching expenses:', err);
-    }
-  };
-
-  useEffect(() => {
-    loadExpensesList();
-  }, [pageIndex, pageSize, filterCategory, filterAccount, filterDateFrom, filterDateTo, expenseVersion]);
+  }, [getExpensesSSP, pageIndex, pageSize, filterCategory, filterAccount, filterDateFrom, filterDateTo, expenseVersion]);
 
   // Calculations mirroring Angular methods and custom balances
   const totalRealBalance = accounts.reduce((sum, a) => sum + (a.balance || 0), 0);
@@ -246,16 +221,14 @@ export const MonthViewTab: React.FC = () => {
     try {
       await deleteExpense(id);
       toast.success('Gasto eliminado con éxito');
-      loadAll(toYearMonthStr(currentDate));
-      loadExpensesList();
+      loadAll(yearMonth);
     } catch {
       toast.error('Error al eliminar el gasto');
     }
   };
 
   const handlePayFixedExpense = async (fe: MonthlyFixedExpense) => {
-    const input = paymentInputs[fe.id];
-    if (!input) return;
+    const input = getPaymentInput(fe);
     const amount = parseFloat(input.amount);
     if (isNaN(amount) || amount <= 0) {
       toast.error('Ingrese un monto de pago válido');
@@ -273,8 +246,7 @@ export const MonthViewTab: React.FC = () => {
       };
       await addExpense(expenseToSave);
       toast.success(`Pago de "${fe.description}" registrado`);
-      loadAll(toYearMonthStr(currentDate));
-      loadExpensesList();
+      loadAll(yearMonth);
     } catch {
       toast.error('Error al registrar el pago');
     }
@@ -285,8 +257,7 @@ export const MonthViewTab: React.FC = () => {
     try {
       await deleteExpense(fe.expenseId);
       toast.success(`Pago de "${fe.description}" revertido`);
-      loadAll(toYearMonthStr(currentDate));
-      loadExpensesList();
+      loadAll(yearMonth);
     } catch {
       toast.error('Error al revertir el pago');
     }
@@ -295,7 +266,7 @@ export const MonthViewTab: React.FC = () => {
   const handleRegenerate = async () => {
     setIsRegenerating(true);
     try {
-      await regenerateMonthlyExpenses(toYearMonthStr(currentDate));
+      await regenerateMonthlyExpenses(yearMonth);
       toast.success('Expensas del mes regeneradas con éxito');
       setIsRegenerateDialogOpen(false);
     } catch {
@@ -328,7 +299,7 @@ export const MonthViewTab: React.FC = () => {
     }
     setIsSavingBudget(true);
     try {
-      await updateMonthlyBudget(toYearMonthStr(currentDate), {
+      await updateMonthlyBudget(yearMonth, {
         totalAmount: budgetTotalAmount,
         vidaPercentage: budgetVidaPct,
         ocioPercentage: budgetOcioPct,
@@ -346,7 +317,7 @@ export const MonthViewTab: React.FC = () => {
   const handleResetBudget = async () => {
     setIsResettingBudget(true);
     try {
-      await resetMonthlyBudget(toYearMonthStr(currentDate));
+      await resetMonthlyBudget(yearMonth);
       toast.success('Presupuesto restablecido a la plantilla global');
       setIsBudgetDialogOpen(false);
     } catch {
@@ -392,7 +363,7 @@ export const MonthViewTab: React.FC = () => {
       {/* Month Year Selector Carousel */}
       <MonthSelector
         currentDate={currentDate}
-        onMonthChange={setCurrentDate}
+        onMonthChange={handleMonthChange}
         className="lg:col-span-4"
         rightSlot={
           <Button
@@ -656,7 +627,7 @@ export const MonthViewTab: React.FC = () => {
                         type="button"
                         onClick={async () => {
                           try {
-                            await generateMonthlyExpenses(toYearMonthStr(currentDate));
+                            await generateMonthlyExpenses(yearMonth);
                             toast.success('Expensas del mes generadas con éxito');
                           } catch {
                             toast.error('Error al generar las expensas');
@@ -752,13 +723,13 @@ export const MonthViewTab: React.FC = () => {
                               <span className="text-xs text-muted-foreground mr-1">Plan: ${fe.amount}</span>
                               <Input
                                 type="number"
-                                value={paymentInputs[fe.id]?.amount || ''}
+                                value={getPaymentInput(fe).amount}
                                 onChange={(e) => updatePaymentAmount(fe.id, e.target.value)}
                                 className="h-8 w-20 text-xs px-2"
                                 placeholder="Monto"
                               />
                               <Select
-                                value={paymentInputs[fe.id]?.accountId || 'NONE'}
+                                value={getPaymentInput(fe).accountId}
                                 onValueChange={(val) => updatePaymentAccount(fe.id, val || 'NONE')}
                               >
                                 <SelectTrigger className="h-8 w-28 text-xs">
@@ -1247,8 +1218,7 @@ export const MonthViewTab: React.FC = () => {
         open={isCreateExpensesOpen}
         onOpenChange={setIsCreateExpensesOpen}
         onSuccess={() => {
-          loadAll(toYearMonthStr(currentDate));
-          loadExpensesList();
+          loadAll(yearMonth);
         }}
       />
 
@@ -1258,8 +1228,7 @@ export const MonthViewTab: React.FC = () => {
         open={isEditExpenseOpen}
         onOpenChange={setIsEditExpenseOpen}
         onSuccess={() => {
-          loadAll(toYearMonthStr(currentDate));
-          loadExpensesList();
+          loadAll(yearMonth);
           setSelectedExpenseForEdit(null);
         }}
       />
