@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { formatMonthDisplay } from '@/lib/date';
 
 export interface MonthSelectorProps {
   currentDate: Date;
@@ -9,18 +10,6 @@ export interface MonthSelectorProps {
   rightSlot?: React.ReactNode;
   className?: string;
 }
-
-export const formatMonthDisplay = (date: Date): string => {
-  let str = date.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
-  str = str.charAt(0).toUpperCase() + str.slice(1);
-  return str.replace('.', '');
-};
-
-export const toYearMonthString = (date: Date): string => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
-};
 
 export const MonthSelector: React.FC<MonthSelectorProps> = ({
   currentDate,

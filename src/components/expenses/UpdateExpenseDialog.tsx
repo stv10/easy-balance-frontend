@@ -47,6 +47,7 @@ export const UpdateExpenseDialog: React.FC<UpdateExpenseDialogProps> = ({
 
         {expense && (
           <UpdateExpenseForm
+            key={expense.id}
             expense={expense}
             onSuccess={handleSuccess}
             onCancel={handleCancel}

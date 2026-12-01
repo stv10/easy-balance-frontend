@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApi } from '../context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { Account } from '../types/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -35,7 +35,7 @@ export const AccountsSidebar: React.FC = () => {
       setNewBalance('');
       toast.success('Cuenta bancaria agregada con éxito');
       loadAll();
-    } catch (err) {
+    } catch {
       toast.error('Error al agregar cuenta');
     } finally {
       setIsAdding(false);
@@ -48,7 +48,7 @@ export const AccountsSidebar: React.FC = () => {
       await deleteAccount(id);
       toast.success('Cuenta eliminada con éxito');
       loadAll();
-    } catch (err) {
+    } catch {
       toast.error('Error al eliminar la cuenta');
     }
   };
@@ -75,7 +75,7 @@ export const AccountsSidebar: React.FC = () => {
       toast.success('Saldo actualizado con éxito');
       setEditingAccount(null);
       loadAll();
-    } catch (err) {
+    } catch {
       toast.error('Error al actualizar el saldo');
     } finally {
       setIsSavingEdit(false);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApi } from '../context/ApiContext';
+import { useApi } from '@/context/useApi';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -28,7 +28,7 @@ export const Login: React.FC = () => {
       if (!success) {
         setError('Usuario o contraseña incorrectos.');
       }
-    } catch (err) {
+    } catch {
       setError('Ocurrió un error al conectar con el servidor.');
     } finally {
       setLoading(false);

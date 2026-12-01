@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ApiProvider, useApi } from './context/ApiContext';
+import { ApiProvider } from './context/ApiContext';
+import { useApi } from './context/useApi';
 import { Login } from './components/Login';
 import { Header } from './components/Header';
 import { AccountsSidebar } from './components/AccountsSidebar';

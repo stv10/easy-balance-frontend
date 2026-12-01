@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useApi } from '@/context/ApiContext';
+import React, { useState } from 'react';
+import { useApi } from '@/context/useApi';
 import type { Expense, UpdateExpenseDTO } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,15 +40,6 @@ export const UpdateExpenseForm: React.FC<UpdateExpenseFormProps> = ({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    setDescription(expense.description || '');
-    setAmount(expense.amount ? expense.amount.toString() : '');
-    setCategory(expense.category || 'VIDA');
-    setAccountId(expense.accountId || 'NONE');
-    setTagId(expense.tag?.id || expense.tagId);
-    setDate(expense.createdAt ? new Date(expense.createdAt) : new Date());
-  }, [expense]);
-
   const isValid =
     description.trim().length > 0 &&
     !isNaN(parseFloat(amount)) &&
@@ -74,7 +65,7 @@ export const UpdateExpenseForm: React.FC<UpdateExpenseFormProps> = ({
       await updateExpenses([dto]);
       toast.success('Gasto actualizado con éxito');
       onSuccess?.();
-    } catch (err) {
+    } catch {
       toast.error('Error al actualizar el gasto');
     } finally {
       setIsSubmitting(false);

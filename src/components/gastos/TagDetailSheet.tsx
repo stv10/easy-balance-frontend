@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useApi } from '@/context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { Expense, MonthlyTagSummary, TagMonthHistory } from '@/types/api';
 import {
   Sheet,
@@ -46,7 +46,6 @@ interface TagDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   tagSummary: MonthlyTagSummary | null;
   yearMonth: string;
-  onExpensesUpdated?: () => void;
 }
 
 export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
@@ -54,7 +53,6 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
   onOpenChange,
   tagSummary,
   yearMonth,
-  onExpensesUpdated,
 }) => {
   const {
     tags,
@@ -63,11 +61,11 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
     getExpensesByTag,
     updateExpenseTag,
     bulkUpdateExpenseTag,
+    expenseVersion,
   } = useApi();
 
   const [historyData, setHistoryData] = useState<TagMonthHistory[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
   const [isBulkTagPopoverOpen, setIsBulkTagPopoverOpen] = useState(false);
@@ -80,32 +78,45 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
     return acc ? acc.name : '-';
   };
 
-  const loadData = async () => {
-    if (!tagSummary) return;
-    setIsLoading(true);
-    try {
-      const [history, items] = await Promise.all([
-        getTagHistory(tagSummary.tagId, yearMonth),
-        getExpensesByTag(tagSummary.tagId, yearMonth),
-      ]);
-      setHistoryData(history);
-      setExpenses(items);
-      setSelectedIds([]);
-    } catch (err) {
-      console.error('Error loading tag detail:', err);
-      toast.error('Error al cargar datos de la etiqueta');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Load whenever the sheet is open for a tag. Tag mutations bump `expenseVersion`, which refetches.
+  // `loadedKey` records which request the current data answers, so loading is derived, not set in the effect.
+  const hasTag = tagSummary !== null;
+  const tagId = tagSummary?.tagId ?? null;
+  const requestKey = open && hasTag ? `${tagId ?? 'untagged'}#${yearMonth}#${expenseVersion}` : null;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const isLoading = requestKey !== null && loadedKey !== requestKey;
 
   useEffect(() => {
-    if (open && tagSummary) {
-      loadData();
-    } else {
-      setSelectedIds([]);
-    }
-  }, [open, tagSummary, yearMonth]);
+    if (requestKey === null) return;
+    let ignore = false;
+    Promise.all([getTagHistory(tagId, yearMonth), getExpensesByTag(tagId, yearMonth)])
+      .then(([history, items]) => {
+        if (ignore) return;
+        setHistoryData(history);
+        setExpenses(items);
+        setSelectedIds([]);
+        setLoadedKey(requestKey);
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.error('Error loading tag detail:', err);
+        toast.error('Error al cargar datos de la etiqueta');
+        // Clear the previous tag's rows so bulk actions can't target them under this tag
+        setHistoryData([]);
+        setExpenses([]);
+        setSelectedIds([]);
+        setLoadedKey(requestKey);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [getTagHistory, getExpensesByTag, tagId, yearMonth, requestKey]);
+
+  // Clear the selection in the close event itself instead of syncing it from `open` in an effect.
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setSelectedIds([]);
+    onOpenChange(nextOpen);
+  };
 
   const formatCurrency = (val: number) => {
     return `$${Math.round(val).toLocaleString('es-AR')}`;
@@ -141,8 +152,6 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
     try {
       await updateExpenseTag(expenseId, newTagId || null);
       toast.success('Etiqueta actualizada');
-      await loadData();
-      onExpensesUpdated?.();
     } catch (err: any) {
       toast.error(err?.message || 'Error al cambiar la etiqueta');
     }
@@ -160,8 +169,6 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
           : `Etiqueta quitada de ${selectedIds.length} gastos`
       );
       setIsBulkTagPopoverOpen(false);
-      await loadData();
-      onExpensesUpdated?.();
     } catch (err: any) {
       toast.error(err?.message || 'Error al actualizar gastos en lote');
     } finally {
@@ -170,7 +177,7 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl overflow-y-auto flex flex-col gap-5 p-4 sm:p-6"
@@ -367,7 +374,7 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
               No hay gastos en esta etiqueta para el mes seleccionado.
             </div>
           ) : (
-            <div className="border border-border/70 rounded-xl overflow-hidden shadow-2xs">
+            <div className="border border-border/70 rounded-xl overflow-y-auto shadow-2xs">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
@@ -380,7 +387,7 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
                     <TableHead className="text-xs w-36 sm:w-44">Etiqueta</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody >
                   {expenses.map((expense) => {
                     const isSelected = selectedIds.includes(expense.id!);
 
