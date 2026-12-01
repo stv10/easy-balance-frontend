@@ -374,7 +374,7 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
               No hay gastos en esta etiqueta para el mes seleccionado.
             </div>
           ) : (
-            <div className="border border-border/70 rounded-xl overflow-hidden shadow-2xs">
+            <div className="border border-border/70 rounded-xl overflow-y-auto shadow-2xs">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
@@ -387,7 +387,7 @@ export const TagDetailSheet: React.FC<TagDetailSheetProps> = ({
                     <TableHead className="text-xs w-36 sm:w-44">Etiqueta</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody >
                   {expenses.map((expense) => {
                     const isSelected = selectedIds.includes(expense.id!);
 
