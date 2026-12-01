@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useApi } from '../context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { Expense, MonthlyFixedExpense, SSPFilter, CreateExpenseDTO } from '../types/api';
-import { MonthSelector, formatMonthDisplay } from './MonthSelector';
+import { MonthSelector } from './MonthSelector';
+import { formatMonthDisplay } from '@/lib/date';
 import { TagIcon } from '@/components/ui/TagIcon';
 import { cn } from '@/lib/utils';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -247,7 +248,7 @@ export const MonthViewTab: React.FC = () => {
       toast.success('Gasto eliminado con éxito');
       loadAll(toYearMonthStr(currentDate));
       loadExpensesList();
-    } catch (err) {
+    } catch {
       toast.error('Error al eliminar el gasto');
     }
   };
@@ -274,7 +275,7 @@ export const MonthViewTab: React.FC = () => {
       toast.success(`Pago de "${fe.description}" registrado`);
       loadAll(toYearMonthStr(currentDate));
       loadExpensesList();
-    } catch (err) {
+    } catch {
       toast.error('Error al registrar el pago');
     }
   };
@@ -286,7 +287,7 @@ export const MonthViewTab: React.FC = () => {
       toast.success(`Pago de "${fe.description}" revertido`);
       loadAll(toYearMonthStr(currentDate));
       loadExpensesList();
-    } catch (err) {
+    } catch {
       toast.error('Error al revertir el pago');
     }
   };
@@ -297,7 +298,7 @@ export const MonthViewTab: React.FC = () => {
       await regenerateMonthlyExpenses(toYearMonthStr(currentDate));
       toast.success('Expensas del mes regeneradas con éxito');
       setIsRegenerateDialogOpen(false);
-    } catch (err) {
+    } catch {
       toast.error('Error al regenerar las expensas');
     } finally {
       setIsRegenerating(false);
@@ -335,7 +336,7 @@ export const MonthViewTab: React.FC = () => {
       });
       toast.success('Presupuesto del mes actualizado');
       setIsBudgetDialogOpen(false);
-    } catch (_err) {
+    } catch {
       toast.error('Error al actualizar el presupuesto del mes');
     } finally {
       setIsSavingBudget(false);
@@ -348,7 +349,7 @@ export const MonthViewTab: React.FC = () => {
       await resetMonthlyBudget(toYearMonthStr(currentDate));
       toast.success('Presupuesto restablecido a la plantilla global');
       setIsBudgetDialogOpen(false);
-    } catch (_err) {
+    } catch {
       toast.error('Error al restablecer el presupuesto');
     } finally {
       setIsResettingBudget(false);
@@ -657,7 +658,7 @@ export const MonthViewTab: React.FC = () => {
                           try {
                             await generateMonthlyExpenses(toYearMonthStr(currentDate));
                             toast.success('Expensas del mes generadas con éxito');
-                          } catch (err) {
+                          } catch {
                             toast.error('Error al generar las expensas');
                           }
                         }}

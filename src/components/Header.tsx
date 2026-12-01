@@ -2,7 +2,7 @@ import React from 'react';
 import { Landmark, Wallet, LogOut } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { Button } from '@/components/ui/button';
-import { useApi } from '../context/ApiContext';
+import { useApi } from '@/context/useApi';
 
 interface HeaderProps {
   onOpenAccounts?: () => void;

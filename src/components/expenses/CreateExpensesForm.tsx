@@ -1,5 +1,5 @@
 import React, { useState, useId, useCallback } from 'react';
-import { useApi } from '@/context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { CreateExpenseDTO, Tag } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -104,7 +104,7 @@ export const CreateExpensesForm: React.FC<CreateExpensesFormProps> = ({
           : `${rows.length} gastos registrados con éxito`
       );
       onSuccess?.();
-    } catch (err) {
+    } catch {
       toast.error('Error al registrar los gastos');
     } finally {
       setIsSubmitting(false);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useApi } from '../context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { BudgetConfig, FixedExpense, Tag } from '../types/api';
 import { CreateFixedExpenseDialog } from './CreateFixedExpenseDialog';
 import { TagManagementCard } from './TagManagementCard';
@@ -137,7 +137,7 @@ export const ConfigTab: React.FC = () => {
       }
       toast.success('Configuración de presupuesto guardada');
       loadSummary();
-    } catch (err) {
+    } catch {
       toast.error('Error al guardar la configuración');
     } finally {
       setIsSavingConfig(false);
@@ -153,7 +153,7 @@ export const ConfigTab: React.FC = () => {
       toast.success('Gasto fijo eliminado de la plantilla');
       loadFixedExpensesData();
       loadSummary();
-    } catch (err) {
+    } catch {
       toast.error('Error al eliminar el gasto fijo');
     }
   };
@@ -199,7 +199,7 @@ export const ConfigTab: React.FC = () => {
       setEditingExpense(null);
       loadFixedExpensesData();
       loadSummary();
-    } catch (err) {
+    } catch {
       toast.error('Error al actualizar el gasto fijo');
     } finally {
       setIsSavingEdit(false);

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useApi } from '@/context/ApiContext';
+import { useApi } from '@/context/useApi';
 import type { MonthlyExpensesAnalytics, MonthlyTagSummary } from '@/types/api';
-import { MonthSelector, toYearMonthString } from './MonthSelector';
+import { MonthSelector } from './MonthSelector';
+import { toYearMonthString } from '@/lib/date';
 import { ExpensesDonutChart } from './gastos/ExpensesDonutChart';
 import { TagSummaryList } from './gastos/TagSummaryList';
 import { TagDetailSheet } from './gastos/TagDetailSheet';
