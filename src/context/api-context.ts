@@ -11,6 +11,7 @@ import type {
   Tag,
   MonthlyExpensesAnalytics,
   TagMonthHistory,
+  MonthlyTrendsResponse,
   CreateExpenseDTO,
   UpdateExpenseDTO,
 } from '../types/api';
@@ -48,6 +49,7 @@ export interface ApiContextType {
   updateExpenses: (expenses: UpdateExpenseDTO[]) => Promise<Expense[]>;
   deleteExpense: (id: string) => Promise<void>;
   getMonthlyExpensesAnalytics: (yearMonth?: string) => Promise<MonthlyExpensesAnalytics>;
+  getMonthlyTrends: (months?: number, endYearMonth?: string) => Promise<MonthlyTrendsResponse>;
   getTagHistory: (tagId: string | null, yearMonth?: string) => Promise<TagMonthHistory[]>;
   getExpensesByTag: (tagId: string | null, yearMonth?: string) => Promise<Expense[]>;
   updateExpenseTag: (expenseId: string, tagId: string | null) => Promise<Expense>;

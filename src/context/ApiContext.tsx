@@ -12,6 +12,7 @@ import type {
   Tag,
   MonthlyExpensesAnalytics,
   TagMonthHistory,
+  MonthlyTrendsResponse,
   CreateExpenseDTO,
   UpdateExpenseDTO,
 } from '../types/api';
@@ -315,6 +316,16 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return res.json();
     };
 
+    const getMonthlyTrends = async (months?: number, endYearMonth?: string): Promise<MonthlyTrendsResponse> => {
+      const params = new URLSearchParams();
+      if (months) params.append('months', String(months));
+      if (endYearMonth) params.append('endYearMonth', endYearMonth);
+      const query = params.toString();
+      const res = await authenticatedFetch(`${baseUrl}/dashboard/trends${query ? `?${query}` : ''}`);
+      if (!res.ok) throw new Error('Failed to load monthly trends');
+      return res.json();
+    };
+
     const getTagHistory = async (tagId: string | null, yearMonth?: string): Promise<TagMonthHistory[]> => {
       const params = new URLSearchParams();
       if (tagId) params.append('tagId', tagId);
@@ -421,6 +432,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateExpenses,
       deleteExpense,
       getMonthlyExpensesAnalytics,
+      getMonthlyTrends,
       getTagHistory,
       getExpensesByTag,
       updateExpenseTag,

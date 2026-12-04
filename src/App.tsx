@@ -7,16 +7,17 @@ import { AccountsSidebar } from './components/AccountsSidebar';
 import { MonthViewTab } from './components/MonthViewTab';
 import { ConfigTab } from './components/ConfigTab';
 import { GastosTab } from './components/GastosTab';
+import { AnalisisTab } from './components/AnalisisTab';
 import { TagManagementCard } from './components/TagManagementCard';
 import { Toaster } from './components/ui/sonner';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
-import { CalendarDays, Settings, Receipt } from 'lucide-react';
+import { CalendarDays, Settings, Receipt, TrendingUp } from 'lucide-react';
 
 function AppContent() {
   const { token } = useApi();
   const [isMobileAccountsOpen, setIsMobileAccountsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'month' | 'gastos' | 'config'>('month');
+  const [activeTab, setActiveTab] = useState<'month' | 'gastos' | 'analisis' | 'config'>('month');
 
   if (!token) {
     return <Login />;
@@ -30,13 +31,13 @@ function AppContent() {
       {/* Main Content Layout */}
       <main className="flex-1 w-full mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-5 gap-6 min-h-0 overflow-hidden">
         {/* Main columns for Tabs */}
-        <div className="md:col-span-4 h-full flex flex-col min-h-0 overflow-hidden">
+        <div className={`${activeTab === 'analisis' ? 'md:col-span-5' : 'md:col-span-4'} h-full flex flex-col min-h-0 overflow-hidden`}>
           <Tabs
             value={activeTab}
-            onValueChange={(val) => setActiveTab(val as 'month' | 'gastos' | 'config')}
+            onValueChange={(val) => setActiveTab(val as 'month' | 'gastos' | 'analisis' | 'config')}
             className="w-full h-full flex flex-col gap-4 min-h-0 overflow-hidden"
           >
-            <TabsList className="grid w-full grid-cols-3 max-w-md bg-muted/65 p-1 rounded-lg border border-border/50 shrink-0">
+            <TabsList className="grid w-full grid-cols-4 max-w-xl bg-muted/65 p-1 rounded-lg border border-border/50 shrink-0">
               <TabsTrigger value="month" className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                 <CalendarDays className="h-4 w-4" />
                 Vista del Mes
@@ -44,6 +45,10 @@ function AppContent() {
               <TabsTrigger value="gastos" className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                 <Receipt className="h-4 w-4" />
                 Gastos
+              </TabsTrigger>
+              <TabsTrigger value="analisis" className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <TrendingUp className="h-4 w-4" />
+                Análisis
               </TabsTrigger>
               <TabsTrigger value="config" className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                 <Settings className="h-4 w-4" />
@@ -57,6 +62,9 @@ function AppContent() {
             <TabsContent value="gastos" className="focus-visible:outline-none flex-1 min-h-0 overflow-y-auto flex flex-col">
               <GastosTab />
             </TabsContent>
+            <TabsContent value="analisis" className="focus-visible:outline-none flex-1 min-h-0 overflow-y-auto flex flex-col">
+              <AnalisisTab />
+            </TabsContent>
             <TabsContent value="config" className="focus-visible:outline-none flex-1 min-h-0 overflow-y-auto pr-1">
               <ConfigTab />
             </TabsContent>
@@ -64,13 +72,15 @@ function AppContent() {
         </div>
 
         {/* Desktop Right Column Slot: Accounts on 'month', TagManagementCard on 'config' and 'gastos' */}
-        <div className="hidden md:flex md:col-span-1 flex-col gap-6 h-full min-h-0 overflow-hidden">
-          {activeTab === 'month' ? (
-            <AccountsSidebar />
-          ) : (
-            <TagManagementCard />
-          )}
-        </div>
+        {activeTab !== 'analisis' && (
+          <div className="hidden md:flex md:col-span-1 flex-col gap-6 h-full min-h-0 overflow-hidden">
+            {activeTab === 'month' ? (
+              <AccountsSidebar />
+            ) : (
+              <TagManagementCard />
+            )}
+          </div>
+        )}
       </main>
 
       {/* Mobile Accounts Drawer */}

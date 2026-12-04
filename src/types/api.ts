@@ -145,3 +145,30 @@ export interface UpdateExpenseDTO {
   fixedExpenseId?: string | null;
 }
 
+
+export type TrendCategory = 'VIDA' | 'OCIO' | 'INVERSION';
+
+export interface CategoryTrend {
+  budgeted: number;
+  spent: number;
+  fixedSpent: number;
+  variableSpent: number;
+  unpaidFixed: number;
+  difference: number;
+}
+
+export interface MonthlyTrend {
+  yearMonth: string;
+  label: string;
+  totalBudget: number;
+  totalSpent: number;
+  hasBudgetSnapshot: boolean;
+  categories: Record<TrendCategory, CategoryTrend>;
+}
+
+export interface MonthlyTrendsResponse {
+  months: number;
+  startYearMonth: string;
+  endYearMonth: string;
+  series: MonthlyTrend[];
+}
