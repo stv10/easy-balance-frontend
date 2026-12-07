@@ -15,9 +15,64 @@ import type {
   MonthlyTrendsResponse,
   CreateExpenseDTO,
   UpdateExpenseDTO,
+  Role,
+  LoginResponse,
+  UserProfile,
+  AdminUser,
+  Invitation,
+  InvitationValidation,
+  AuthResult,
 } from '../types/api';
 
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+
+// Spring's default reason phrases carry no useful information for the user.
+const GENERIC_REASON_PHRASES = new Set([
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'conflict',
+  'unprocessable entity',
+  'unprocessable content',
+  'internal server error',
+  'service unavailable',
+]);
+const MAX_PLAIN_ERROR_LENGTH = 200;
+
+// Extracts a meaningful backend message ({"error": "..."} JSON or short plain text), else the fallback.
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const text = (await res.text()).trim();
+    if (!text) return fallback;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // Not JSON: accept only short, non-HTML text.
+      return text.length <= MAX_PLAIN_ERROR_LENGTH && !text.includes('<') ? text : fallback;
+    }
+    if (parsed && typeof parsed === 'object' && 'error' in parsed) {
+      const error = (parsed as { error: unknown }).error;
+      if (typeof error === 'string' && error.trim() && !GENERIC_REASON_PHRASES.has(error.trim().toLowerCase())) {
+        return error;
+      }
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const NETWORK_ERROR = 'No se pudo conectar con el servidor';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+const readStoredRole = (): Role | null => {
+  const stored = localStorage.getItem('role');
+  return stored === 'ADMIN' || stored === 'USER' ? stored : null;
+};
 
 export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -30,12 +85,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [expenseVersion, setExpenseVersion] = useState(0);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [username, setUsername] = useState<string | null>(localStorage.getItem('username'));
+  const [role, setRole] = useState<Role | null>(readStoredRole);
 
   const logout = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
+    localStorage.removeItem('role');
     setToken(null);
     setUsername(null);
+    setRole(null);
     setAccounts([]);
     setTags([]);
     setSummary(null);
@@ -44,25 +102,64 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     summaryRequestRef.current++;
   }, []);
 
-  const login = useCallback(async (u: string, p: string): Promise<boolean> => {
+  const storeSession = useCallback((data: LoginResponse) => {
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('username', data.username);
+    localStorage.setItem('role', data.role);
+    setToken(data.token);
+    setUsername(data.username);
+    setRole(data.role);
+  }, []);
+
+  const login = useCallback(async (u: string, p: string): Promise<AuthResult> => {
     try {
       const res = await fetch(`${baseUrl}/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({ username: u, password: p }),
       });
-      if (!res.ok) throw new Error('Invalid credentials');
-      const data = await res.json();
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('username', data.username);
-      setToken(data.token);
-      setUsername(data.username);
-      return true;
+      if (!res.ok) {
+        return { ok: false, error: await readErrorMessage(res, 'Usuario o contraseña incorrectos') };
+      }
+      storeSession((await res.json()) as LoginResponse);
+      return { ok: true };
     } catch (err) {
       console.error('Login failed:', err);
-      return false;
+      return { ok: false, error: NETWORK_ERROR };
     }
+  }, [storeSession]);
+
+  const validateInvitation = useCallback(async (inviteToken: string): Promise<InvitationValidation> => {
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/auth/invitations/${encodeURIComponent(inviteToken)}`);
+    } catch {
+      throw new Error(NETWORK_ERROR);
+    }
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'La invitación no es válida'));
+    return res.json();
   }, []);
+
+  const acceptInvitation = useCallback(
+    async (inviteToken: string, u: string, p: string): Promise<AuthResult> => {
+      try {
+        const res = await fetch(`${baseUrl}/auth/accept-invitation`, {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify({ token: inviteToken, username: u, password: p }),
+        });
+        if (!res.ok) {
+          return { ok: false, error: await readErrorMessage(res, 'No se pudo aceptar la invitación') };
+        }
+        storeSession((await res.json()) as LoginResponse);
+        return { ok: true };
+      } catch (err) {
+        console.error('Accept invitation failed:', err);
+        return { ok: false, error: NETWORK_ERROR };
+      }
+    },
+    [storeSession],
+  );
 
   // API functions only close over `token` and `logout` (state setters are stable),
   // so building them in one memo keeps their identity stable until login/logout.
@@ -73,7 +170,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers.set('Authorization', `Bearer ${token}`);
       }
       const res = await fetch(url, { ...options, headers });
-      if (res.status === 401 || res.status === 403) {
+      // Only 401 means the session is gone; 403 can be a plain permission error.
+      if (res.status === 401) {
         logout();
       }
       return res;
@@ -408,7 +506,90 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       applySummary(yearMonth, data);
     };
 
+    const getProfile = async (): Promise<UserProfile> => {
+      const res = await authenticatedFetch(`${baseUrl}/profile`);
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo cargar el perfil'));
+      return res.json();
+    };
+
+    const updateProfilePreferences = async (prefs: { emailAlertsEnabled: boolean }): Promise<UserProfile> => {
+      const res = await authenticatedFetch(`${baseUrl}/profile/preferences`, {
+        method: 'PATCH',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(prefs),
+      });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudieron guardar las preferencias'));
+      return res.json();
+    };
+
+    const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+      const res = await authenticatedFetch(`${baseUrl}/profile/change-password`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo cambiar la contraseña'));
+    };
+
+    const getAdminUsers = async (): Promise<AdminUser[]> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/users`);
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudieron cargar los usuarios'));
+      return res.json();
+    };
+
+    const updateUserStatus = async (id: string, enabled: boolean): Promise<AdminUser> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/users/${id}/status`, {
+        method: 'PATCH',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ enabled }),
+      });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo actualizar el usuario'));
+      return res.json();
+    };
+
+    const deleteUser = async (id: string): Promise<void> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/users/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo eliminar el usuario'));
+    };
+
+    const getAdminInvitations = async (): Promise<Invitation[]> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/invitations`);
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudieron cargar las invitaciones'));
+      return res.json();
+    };
+
+    const createInvitation = async (email: string): Promise<Invitation> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/invitations`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo crear la invitación'));
+      return res.json();
+    };
+
+    const resendInvitation = async (id: string): Promise<Invitation> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/invitations/${id}/resend`, { method: 'POST' });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo reenviar la invitación'));
+      return res.json();
+    };
+
+    const deleteInvitation = async (id: string): Promise<void> => {
+      const res = await authenticatedFetch(`${baseUrl}/admin/invitations/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo cancelar la invitación'));
+    };
+
     return {
+      getProfile,
+      updateProfilePreferences,
+      changePassword,
+      getAdminUsers,
+      updateUserStatus,
+      deleteUser,
+      getAdminInvitations,
+      createInvitation,
+      resendInvitation,
+      deleteInvitation,
       loadAccounts,
       loadTags,
       loadSummary,
@@ -444,6 +625,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [token, logout]);
 
+  // Sessions stored before roles existed have no role: resolve it once from the profile.
+  useEffect(() => {
+    if (!token || role) return;
+    void api.getProfile().then((p) => {
+      localStorage.setItem('role', p.role);
+      setRole(p.role);
+    }).catch((err) => console.error('Error loading profile:', err));
+  }, [token, role, api]);
+
   // Accounts and tags are global. The summary is month-specific, so MonthViewTab loads it.
   useEffect(() => {
     if (token) {
@@ -459,12 +649,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isLoading,
       token,
       username,
+      role,
       expenseVersion,
       login,
+      validateInvitation,
+      acceptInvitation,
       logout,
       ...api,
     }),
-    [accounts, tags, summary, isLoading, token, username, expenseVersion, login, logout, api],
+    [accounts, tags, summary, isLoading, token, username, role, expenseVersion, login, validateInvitation, acceptInvitation, logout, api],
   );
 
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>;

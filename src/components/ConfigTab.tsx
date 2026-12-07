@@ -3,6 +3,7 @@ import { useApi } from '@/context/useApi';
 import type { BudgetConfig, FixedExpense, Tag } from '../types/api';
 import { CreateFixedExpenseDialog } from './CreateFixedExpenseDialog';
 import { TagManagementCard } from './TagManagementCard';
+import { MyAccountCard } from './MyAccountCard';
 import { TagSelect } from './ui/TagSelect';
 import { TagIcon } from './ui/TagIcon';
 import { cn } from '@/lib/utils';
@@ -226,6 +227,8 @@ export const ConfigTab: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <MyAccountCard />
+
       {/* Presupuesto Global Card */}
       <Card className="border-border shadow-sm">
         <CardHeader>

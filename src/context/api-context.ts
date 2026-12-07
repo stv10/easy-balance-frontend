@@ -14,6 +14,12 @@ import type {
   MonthlyTrendsResponse,
   CreateExpenseDTO,
   UpdateExpenseDTO,
+  Role,
+  UserProfile,
+  AdminUser,
+  Invitation,
+  InvitationValidation,
+  AuthResult,
 } from '../types/api';
 
 export interface ApiContextType {
@@ -23,8 +29,21 @@ export interface ApiContextType {
   isLoading: boolean;
   token: string | null;
   username: string | null;
+  role: Role | null;
   expenseVersion: number;
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<AuthResult>;
+  validateInvitation: (token: string) => Promise<InvitationValidation>;
+  acceptInvitation: (token: string, username: string, password: string) => Promise<AuthResult>;
+  getProfile: () => Promise<UserProfile>;
+  updateProfilePreferences: (prefs: { emailAlertsEnabled: boolean }) => Promise<UserProfile>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  getAdminUsers: () => Promise<AdminUser[]>;
+  updateUserStatus: (id: string, enabled: boolean) => Promise<AdminUser>;
+  deleteUser: (id: string) => Promise<void>;
+  getAdminInvitations: () => Promise<Invitation[]>;
+  createInvitation: (email: string) => Promise<Invitation>;
+  resendInvitation: (id: string) => Promise<Invitation>;
+  deleteInvitation: (id: string) => Promise<void>;
   logout: () => void;
   loadAccounts: () => Promise<void>;
   loadTags: () => Promise<void>;
