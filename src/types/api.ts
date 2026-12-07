@@ -172,3 +172,45 @@ export interface MonthlyTrendsResponse {
   endYearMonth: string;
   series: MonthlyTrend[];
 }
+
+export type Role = 'ADMIN' | 'USER';
+
+export interface LoginResponse {
+  token: string;
+  username: string;
+  role: Role;
+}
+
+export interface UserProfile {
+  username: string;
+  email: string | null;
+  role: Role;
+  emailAlertsEnabled: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string | null;
+  role: Role;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  inviteUrl: string;
+  expiresAt: string;
+  expired: boolean;
+  createdAt: string;
+  emailSent: boolean;
+  emailSentAt: string | null;
+}
+
+export interface InvitationValidation {
+  email: string;
+  expiresAt: string;
+}
+
+export type AuthResult = { ok: true } | { ok: false; error: string };

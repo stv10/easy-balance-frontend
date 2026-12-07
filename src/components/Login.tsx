@@ -23,16 +23,12 @@ export const Login: React.FC = () => {
     setError(null);
     setLoading(true);
 
-    try {
-      const success = await login(usernameInput, passwordInput);
-      if (!success) {
-        setError('Usuario o contraseña incorrectos.');
-      }
-    } catch {
-      setError('Ocurrió un error al conectar con el servidor.');
-    } finally {
-      setLoading(false);
+    // login never throws: failures come back as { ok: false, error }.
+    const result = await login(usernameInput, passwordInput);
+    if (!result.ok) {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

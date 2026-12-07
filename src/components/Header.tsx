@@ -2,6 +2,7 @@ import React from 'react';
 import { Landmark, Wallet, LogOut } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/context/useApi';
 
 interface HeaderProps {
@@ -9,7 +10,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenAccounts }) => {
-  const { logout, username, accounts } = useApi();
+  const { logout, username, role, accounts } = useApi();
   const totalBalance = accounts.reduce((sum, acc) => sum + acc.balance, 0);
 
   return (
@@ -29,6 +30,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAccounts }) => {
             <span className="hidden sm:inline-block text-xs text-muted-foreground mr-1">
               Hola, <span className="font-semibold text-foreground">{username}</span>
             </span>
+          )}
+
+          {role === 'ADMIN' && (
+            <Badge variant="secondary" className="hidden sm:inline-flex text-[10px] font-normal">
+              Admin
+            </Badge>
           )}
 
           <ThemeToggle />
